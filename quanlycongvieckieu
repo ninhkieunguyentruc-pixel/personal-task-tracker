@@ -1,1 +1,91 @@
 git remote add origin https://github.com/your-username/personal-task-tracker.git
+import streamlit as st
+import pandas as pd
+from datetime import datetime
+
+# === Cấu hình trang ===
+st.set_page_config(page_title="Quản lý công việc cá nhân", page_icon="🗂️", layout="centered")
+
+# === Tên file CSV để lưu dữ liệu ===
+DATA_FILE = "tasks.csv"
+
+# === Hàm load và lưu dữ liệu ===
+def load_data():
+    try:
+        return pd.read_csv(DATA_FILE)
+    except FileNotFoundError:
+        return pd.DataFrame(columns=["Công việc", "Mức độ ưu tiên", "Hạn chót", "Hoàn thành"])
+
+def save_data(df):
+    df.to_csv(DATA_FILE, index=False)
+
+# === Giao diện chính ===
+st.title("🗂️ Trình quản lý công việc cá nhân")
+st.write("Theo dõi, cập nhật và quản lý công việc hằng ngày dễ dàng.")
+
+df = load_data()
+
+# === Sidebar: thêm công việc mới ===
+st.sidebar.header("➕ Thêm công việc mới")
+
+with st.sidebar.form("new_task_form"):
+    task_name = st.text_input("Tên công việc")
+    priority = st.selectbox("Mức độ ưu tiên", ["Thấp", "Trung bình", "Cao"])
+    due_date = st.date_input("Hạn chót", value=datetime.today())
+    submitted = st.form_submit_button("Thêm công việc")
+
+    if submitted:
+        if task_name.strip() == "":
+            st.sidebar.error("⚠️ Vui lòng nhập tên công việc.")
+        else:
+            new_task = pd.DataFrame({
+                "Công việc": [task_name],
+                "Mức độ ưu tiên": [priority],
+                "Hạn chót": [due_date.strftime("%Y-%m-%d")],
+                "Hoàn thành": [False]
+            })
+            df = pd.concat([df, new_task], ignore_index=True)
+            save_data(df)
+            st.sidebar.success("✅ Đã thêm công việc!")
+
+# === Hiển thị danh sách công việc ===
+st.subheader("📋 Danh sách công việc")
+
+if len(df) == 0:
+    st.info("Chưa có công việc nào. Hãy thêm ở khung bên trái.")
+else:
+    for i, row in df.iterrows():
+        col1, col2, col3, col4, col5 = st.columns([3, 2, 2, 1, 1])
+        with col1:
+            st.text(row["Công việc"])
+        with col2:
+            st.text(row["Mức độ ưu tiên"])
+        with col3:
+            st.text(row["Hạn chót"])
+        with col4:
+            done = st.checkbox("✔️", value=row["Hoàn thành"], key=f"done_{i}")
+        with col5:
+            delete = st.button("🗑️", key=f"delete_{i}")
+
+        if done != row["Hoàn thành"]:
+            df.at[i, "Hoàn thành"] = done
+            save_data(df)
+
+        if delete:
+            df = df.drop(i)
+            df.reset_index(drop=True, inplace=True)
+            save_data(df)
+            st.rerun()
+
+# === Thống kê ===
+st.divider()
+st.subheader("📊 Thống kê")
+
+if len(df) > 0:
+    total = len(df)
+    done = df["Hoàn thành"].sum()
+    st.write(f"✅ **{done} / {total}** công việc đã hoàn thành ({done/total*100:.1f}%)")
+else:
+    st.write("Chưa có dữ liệu để thống kê.")
+
+st.caption("✨ Ứng dụng được tạo bằng Python + Streamlit | Lưu dữ liệu trong file CSV")
